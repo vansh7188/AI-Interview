@@ -11,7 +11,10 @@ import paymentRouter from "./routes/payment.route.js"
 
 const app = express()
 
-const allowedOrigins = [process.env.CLIENT_URL].filter(Boolean)
+const allowedOrigins = (process.env.CLIENT_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
 
 app.use(cors({
     origin: (origin, callback) => {
