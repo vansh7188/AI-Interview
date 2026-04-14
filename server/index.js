@@ -11,7 +11,8 @@ import paymentRouter from "./routes/payment.route.js"
 
 const app = express()
 
-const allowedOrigins = (process.env.CLIENT_URL || "")
+const defaultClientOrigins = ["https://ai-interview-kgpk.onrender.com"]
+const allowedOrigins = (process.env.CLIENT_URL || defaultClientOrigins.join(","))
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean)
