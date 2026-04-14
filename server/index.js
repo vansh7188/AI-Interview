@@ -33,6 +33,20 @@ app.use(cors({
 app.use(express.json())
 app.use(cookieParser())
 
+app.get("/", (_req, res) => {
+    res.status(200).json({
+        ok: true,
+        message: "AI Interview backend is running"
+    })
+})
+
+app.get("/health", (_req, res) => {
+    res.status(200).json({
+        ok: true,
+        uptime: process.uptime()
+    })
+})
+
 app.use("/api/auth" , authRouter)
 app.use("/api/user", userRouter)
 app.use("/api/interview" , interviewRouter)
