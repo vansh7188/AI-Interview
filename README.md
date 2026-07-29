@@ -1,303 +1,133 @@
 ﻿# AI Interview Platform
 
-This project is a full-stack AI interview practice app.
+AI Interview Platform is a full-stack interview practice app for job seekers. It combines AI-generated interview questions, resume analysis, voice/text responses, scoring feedback, and reporting in a single experience.
 
-It helps a user:
+## What’s included
 
-1. Sign in with Google.
-2. Upload a resume or fill interview details manually.
-3. Generate interview questions with AI.
-4. Answer questions with voice and text support.
-5. Get AI feedback and a final report.
-6. View interview history and payment history.
-7. Buy more interview credits through a dummy payment flow.
+- Google sign-in through Firebase
+- Resume upload and AI-assisted resume parsing
+- HR and technical interview generation
+- Voice and text-based answering flow
+- AI scoring and detailed interview feedback
+- Interview history and PDF report export
+- Credit-based interview usage and dummy payment flow
+- New experience pages for Career Intelligence and Referral Hub
 
-The codebase is split into two parts:
+## Tech stack
 
-- [client](client) - React, Vite, Redux, Tailwind CSS, animations, report UI.
-- [server](server) - Express, MongoDB, JWT auth, AI generation, interview APIs.
+### Client
+- React 19
+- Vite 7
+- Redux Toolkit
+- React Router
+- Tailwind CSS
+- Recharts and jsPDF for reporting
 
-## What the app does
-
-The app simulates a realistic interview session.
-
-The flow is:
-
-1. The user logs in with Google.
-2. The client fetches the current user from the server using the cookie token.
-3. The user opens the interview setup screen.
-4. A resume can be uploaded and analyzed into role, experience, projects, and skills.
-5. The server uses AI to generate exactly 5 interview questions.
-6. The user answers each question by typing or speaking.
-7. The server sends the answer to the AI for scoring and feedback.
-8. At the end of the session, the final report is calculated and stored.
-9. The user can revisit past interviews and download a PDF report.
-
-## Architecture
-
-```mermaid
-flowchart LR
-	A[React Client] --> B[Express API]
-	B --> C[MongoDB]
-	B --> D[OpenRouter AI]
-	A --> E[Firebase Google Sign-In]
-	B --> F[JWT Cookie Auth]
-```
-
-## Main features
-
-- Google authentication through Firebase on the client.
-- HTTP-only cookie based session on the server.
-- Resume upload and AI resume parsing.
-- Interview generation for HR and Technical modes.
-- Voice-assisted interview experience in the browser.
-- AI scoring for confidence, communication, and correctness.
-- Interview history and detailed reports.
-- PDF export for completed reports.
-- Credits system for paid or dummy purchases.
+### Server
+- Express 5
+- MongoDB with Mongoose
+- JWT-based auth with HTTP-only cookies
+- Multer for resume uploads
+- OpenRouter integration for AI prompts
 
 ## Project structure
 
 ```text
 AI-Interview/
-	README.md
-	client/
-		src/
-			components/
-			pages/
-			redux/
-			utils/
-		.env.example
-		package.json
-	server/
-		config/
-		controllers/
-		middlewares/
-		models/
-		routes/
-		services/
-		.env.example
-		package.json
+  README.md
+  client/
+    src/
+      components/
+      pages/
+      redux/
+      utils/
+    package.json
+  server/
+    config/
+    controllers/
+    middlewares/
+    models/
+    routes/
+    services/
+    package.json
 ```
 
-### Client folder
+## Main app flow
 
-- [client/src/App.jsx](client/src/App.jsx) defines app routes and loads the current user on startup.
-- [client/src/pages/Home.jsx](client/src/pages/Home.jsx) is the landing page.
-- [client/src/pages/Auth.jsx](client/src/pages/Auth.jsx) handles Google login.
-- [client/src/pages/InterviewPage.jsx](client/src/pages/InterviewPage.jsx) controls the three-step interview flow.
-- [client/src/pages/InterviewHistory.jsx](client/src/pages/InterviewHistory.jsx) shows previous interviews.
-- [client/src/pages/InterviewReport.jsx](client/src/pages/InterviewReport.jsx) loads one report by id.
-- [client/src/pages/Pricing.jsx](client/src/pages/Pricing.jsx) handles the credit plans and dummy purchase flow.
-- [client/src/components/Step1SetUp.jsx](client/src/components/Step1SetUp.jsx) collects role, experience, mode, and optional resume.
-- [client/src/components/Step2Interview.jsx](client/src/components/Step2Interview.jsx) runs the live interview session.
-- [client/src/components/Step3Report.jsx](client/src/components/Step3Report.jsx) renders the analytics report and PDF export.
+1. The user signs in with Google.
+2. The client loads the current authenticated user from the server.
+3. The user enters interview setup details and optionally uploads a resume.
+4. The server analyzes the resume and generates interview questions using AI.
+5. The user answers questions using text or voice.
+6. The server scores the answers and builds a report.
+7. The user can review past interviews and download a PDF report.
 
-### Server folder
+## Key routes
 
-- [server/index.js](server/index.js) starts the Express server and registers all routes.
-- [server/controllers/auth.controller.js](server/controllers/auth.controller.js) handles Google login and logout.
-- [server/controllers/interview.controller.js](server/controllers/interview.controller.js) handles resume analysis, question generation, answer scoring, report creation, and history.
-- [server/controllers/payment.controller.js](server/controllers/payment.controller.js) handles dummy purchases and payment history.
-- [server/controllers/user.controller.js](server/controllers/user.controller.js) returns the current user.
-- [server/models/user.model.js](server/models/user.model.js) stores user profile and credits.
-- [server/models/interview.model.js](server/models/interview.model.js) stores each interview session and question scores.
-- [server/models/payment.model.js](server/models/payment.model.js) stores payment records.
-- [server/middlewares/isAuth.js](server/middlewares/isAuth.js) checks the JWT cookie.
-- [server/middlewares/multer.js](server/middlewares/multer.js) handles resume uploads.
-- [server/services/openRouter.service.js](server/services/openRouter.service.js) sends prompts to OpenRouter.
+- `/` – home page
+- `/auth` – authentication page
+- `/interview` – interview flow
+- `/history` – past interviews
+- `/pricing` – credits and payment flow
+- `/report/:id` – detailed report page
+- `/career-intelligence` – career guidance experience
+- `/referral-hub` – referral experience
 
-## Data flow in simple terms
+## Quick start
 
-### 1. Login
+### 1) Install dependencies
 
-The client uses Firebase Google sign-in.
+```bash
+cd client
+npm install
 
-After login, the client sends the user's name and email to the server.
+cd ../server
+npm install
+```
 
-The server:
+### 2) Configure environment variables
 
-- creates the user if they do not already exist,
-- generates a JWT,
-- stores it in an HTTP-only cookie,
-- returns the user object.
-
-### 2. Current user loading
-
-When the React app starts, it calls `/api/user/current-user` with credentials.
-
-If the cookie is valid, the server returns the logged-in user and the Redux store gets updated.
-
-### 3. Resume analysis
-
-If the user uploads a resume, the server:
-
-- saves the PDF with multer,
-- extracts text using `pdfjs-dist`,
-- sends the text to OpenRouter,
-- expects strict JSON back,
-- returns role, experience, projects, skills, and extracted resume text.
-
-### 4. Question generation
-
-The user provides or confirms:
-
-- role,
-- experience,
-- mode,
-- resume text,
-- projects,
-- skills.
-
-The server:
-
-- checks the authenticated user,
-- verifies that the user has at least 50 credits,
-- asks AI to generate exactly 5 realistic questions,
-- saves the interview in MongoDB,
-- subtracts 50 credits from the user.
-
-### 5. Answer submission
-
-For each question, the client sends:
-
-- interview id,
-- question index,
-- answer,
-- time taken.
-
-The server checks the answer, sends it to AI, and stores:
-
-- answer,
-- confidence,
-- communication,
-- correctness,
-- score,
-- feedback.
-
-### 6. Finish interview
-
-When the interview ends, the server calculates:
-
-- final score,
-- average confidence,
-- average communication,
-- average correctness.
-
-The interview status becomes `completed`.
-
-### 7. History and report
-
-The user can open history to see all interviews.
-
-Each report page loads one interview and shows analytics, question-wise feedback, and PDF download.
-
-## Database models
-
-### User
-
-Stored in [server/models/user.model.js](server/models/user.model.js).
-
-Fields:
-
-- `name`
-- `email`
-- `credits`
-- timestamps
-
-Default credits: `100`.
-
-### Interview
-
-Stored in [server/models/interview.model.js](server/models/interview.model.js).
-
-Fields:
-
-- `userId`
-- `role`
-- `experience`
-- `mode`
-- `resumeText`
-- `questions[]`
-- `finalScore`
-- `status`
-- timestamps
-
-Each question stores:
-
-- `question`
-- `difficulty`
-- `timeLimit`
-- `answer`
-- `feedback`
-- `score`
-- `confidence`
-- `communication`
-- `correctness`
-
-### Payment
-
-Stored in [server/models/payment.model.js](server/models/payment.model.js).
-
-Fields:
-
-- `userId`
-- `planId`
-- `amount`
-- `credits`
-- `status`
-- timestamps
-
-## API overview
-
-### Auth
-
-- `POST /api/auth/google` - sign in or create the user.
-- `GET /api/auth/logout` - clear the auth cookie.
-
-### User
-
-- `GET /api/user/current-user` - return the current authenticated user.
-
-### Interview
-
-- `POST /api/interview/resume` - upload and analyze a resume PDF.
-- `POST /api/interview/generate-questions` - create a new interview.
-- `POST /api/interview/submit-answer` - score one answer.
-- `POST /api/interview/finish` - finalize the interview.
-- `GET /api/interview/get-interview` - list all interviews for the current user.
-- `GET /api/interview/report/:id` - load one interview report.
-
-### Payment
-
-- `POST /api/payment/dummy` - create a dummy payment and add credits.
-- `GET /api/payment/history` - list payment history.
-
-## Environment variables
-
-Use the example files as the source of truth:
-
-- [client/.env.example](client/.env.example)
-- [server/.env.example](server/.env.example)
-
-### Client
+Create a local environment file in the client folder:
 
 ```env
-VITE_SERVER_URL=http://localhost:6000
+VITE_SERVER_URL=http://localhost:8000
 VITE_FIREBASE_APIKEY=your_firebase_api_key
 ```
 
-`VITE_SERVER_URL` is optional because the app falls back to the deployed backend URL.
-
-### Server
+Create a local environment file in the server folder:
 
 ```env
-PORT=6000
+PORT=8000
 MONGODB_URL=your_mongodb_connection_string
 JWT_SECRET=your_strong_jwt_secret
 OPENROUTER_API_KEY=your_openrouter_api_key
 CLIENT_URL=http://localhost:5173
 ```
+
+### 3) Run the app
+
+Start the backend:
+
+```bash
+cd server
+npm run dev
+```
+
+Start the frontend:
+
+```bash
+cd client
+npm run dev
+```
+
+Open the client at http://localhost:5173 and the API at http://localhost:8000.
+
+## Notes
+
+- The client defaults to a deployed backend URL, but you can override it locally with `VITE_SERVER_URL`.
+- The server currently accepts localhost origins for local development and also supports the configured client origin via `CLIENT_URL`.
+- The project is organized into separate client and server applications, with the UI living in the React app and the business logic in the Express API.
+
 
 `CLIENT_URL` can contain one or more comma-separated allowed origins.
 
