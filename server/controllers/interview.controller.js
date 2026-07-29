@@ -336,7 +336,7 @@ Answer: ${answer}
 
 export const finishInterview = async (req,res) => {
   try {
-    const {interviewId} = req.body
+    const { interviewId, eyeContact, blink, voiceAnalytics } = req.body
     const interview = await Interview.findById(interviewId)
     if(!interview){
       return res.status(400).json({message:"failed to find Interview"})
@@ -374,6 +374,10 @@ export const finishInterview = async (req,res) => {
 
     interview.finalScore = finalScore;
     interview.status = "completed";
+    
+    if (eyeContact) interview.eyeContact = eyeContact;
+    if (blink) interview.blink = blink;
+    if (voiceAnalytics) interview.voiceAnalytics = voiceAnalytics;
 
     await interview.save();
 
@@ -382,6 +386,9 @@ export const finishInterview = async (req,res) => {
       confidence: Number(avgConfidence.toFixed(1)),
       communication: Number(avgCommunication.toFixed(1)),
       correctness: Number(avgCorrectness.toFixed(1)),
+      eyeContact: interview.eyeContact,
+      blink: interview.blink,
+      voiceAnalytics: interview.voiceAnalytics,
       questionWiseScore: interview.questions.map((q) => ({
         question: q.question,
         score: q.score || 0,
@@ -447,6 +454,9 @@ export const getInterviewReport = async (req,res) => {
       confidence: Number(avgConfidence.toFixed(1)),
       communication: Number(avgCommunication.toFixed(1)),
       correctness: Number(avgCorrectness.toFixed(1)),
+      eyeContact: interview.eyeContact,
+      blink: interview.blink,
+      voiceAnalytics: interview.voiceAnalytics,
       questionWiseScore: interview.questions
     });
 

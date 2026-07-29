@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from "motion/react"
 import { buildStyles, CircularProgressbar } from 'react-circular-progressbar';
 import 'react-circular-progressbar/dist/styles.css';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import jsPDF from "jspdf"
 import autoTable from "jspdf-autotable"
 
@@ -17,10 +17,17 @@ function Step3Report({ report }) {
     );
   }
   const navigate = useNavigate()
-  const storedMetrics = localStorage.getItem("eye_contact_" + (report._id || report.interviewId));
-  const eyeContactData = storedMetrics ? JSON.parse(storedMetrics) : null;
-  const storedBlinkMetrics = localStorage.getItem("blink_" + (report._id || report.interviewId));
-  const blinkData = storedBlinkMetrics ? JSON.parse(storedBlinkMetrics) : null;
+  const eyeContactData = report.eyeContact || (localStorage.getItem("eye_contact_" + (report._id || report.interviewId)) ? JSON.parse(localStorage.getItem("eye_contact_" + (report._id || report.interviewId))) : null);
+  const blinkData = report.blink || (localStorage.getItem("blink_" + (report._id || report.interviewId)) ? JSON.parse(localStorage.getItem("blink_" + (report._id || report.interviewId))) : null);
+  const voiceData = report.voiceAnalytics || (localStorage.getItem("voice_analytics_" + (report._id || report.interviewId)) ? JSON.parse(localStorage.getItem("voice_analytics_" + (report._id || report.interviewId))) : null);
+
+  const fillerChartData = voiceData && voiceData.fillerOccurrences
+    ? Object.keys(voiceData.fillerOccurrences).map(key => ({
+        word: key,
+        count: voiceData.fillerOccurrences[key]
+      })).filter(item => item.count > 0)
+    : [];
+
   const {
     finalScore = 0,
     confidence = 0,
@@ -148,6 +155,35 @@ function Step3Report({ report }) {
     doc.text(`Blink Status: ${blinkData.status}`, margin + 120, currentY + 17);
 
     currentY += 35;
+  }
+
+  // ================= VOICE ANALYTICS METRICS =================
+  if (voiceData) {
+    doc.setFillColor(240, 253, 244); // light green box
+    doc.roundedRect(margin, currentY, contentWidth, 28, 4, 4, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(34, 197, 94); // emerald-500
+    doc.text("Communication & Voice Metrics", margin + 10, currentY + 8);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    
+    const minutes = Math.floor(voiceData.speakingTime / 60);
+    const seconds = voiceData.speakingTime % 60;
+    const spokenTimeStr = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+
+    doc.text(`Words / Min (WPM): ${voiceData.wpm}`, margin + 10, currentY + 17);
+    doc.text(`Total Words: ${voiceData.totalWords}`, margin + 65, currentY + 17);
+    doc.text(`Filler Words: ${voiceData.fillerCount}`, margin + 120, currentY + 17);
+
+    doc.text(`Speaking Time: ${spokenTimeStr}`, margin + 10, currentY + 23);
+    doc.text(`Longest Pause: ${voiceData.longestPause}s`, margin + 65, currentY + 23);
+    doc.text(`Communication Score: ${voiceData.communicationScore}%`, margin + 120, currentY + 23);
+
+    currentY += 38;
   }
 
   // ================= ADVICE =================
@@ -358,7 +394,6 @@ function Step3Report({ report }) {
               </div>
             </motion.div>
           )}
-
           {blinkData && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -394,6 +429,64 @@ function Step3Report({ report }) {
                     : blinkData.status === "Low blinking"
                     ? "Low blink rate detected. Remember to blink regularly, especially when staring at screens, to avoid dry eyes and fatigue."
                     : "Your blink rate is healthy and normal. This indicates a composed and focused interview presence."}
+                </p>
+              </div>
+            </motion.div>
+          )}
+
+          {voiceData && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-6 sm:p-8 border border-gray-100 space-y-4 text-left'>
+              <h3 className="text-base sm:text-lg font-semibold text-gray-700 flex items-center gap-2 border-b border-gray-100 pb-3">
+                <span>🗣️</span> Voice & Speech Report
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-100/50 flex flex-col">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider font-semibold">Speech WPM</span>
+                  <span className="text-2xl font-extrabold text-emerald-600 mt-1 font-mono">{voiceData.wpm}</span>
+                </div>
+                <div className="bg-cyan-50/50 p-3.5 rounded-2xl border border-cyan-100/50 flex flex-col">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider font-semibold">Speech Score</span>
+                  <span className="text-2xl font-extrabold text-cyan-600 mt-1 font-mono">{voiceData.communicationScore}%</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Total Words Spoken</span>
+                  <span className="font-bold text-gray-700 font-mono">{voiceData.totalWords}</span>
+                </div>
+                <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Filler Words Used</span>
+                  <span className={`font-bold font-mono ${voiceData.fillerCount > 5 ? "text-amber-500" : "text-emerald-600"}`}>{voiceData.fillerCount}</span>
+                </div>
+                <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Speaking / Silence</span>
+                  <span className="font-bold text-gray-700 font-mono">{Math.floor(voiceData.speakingTime / 60)}m {voiceData.speakingTime % 60}s / {Math.floor(voiceData.silenceTime / 60)}m {voiceData.silenceTime % 60}s</span>
+                </div>
+                <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Longest Pause</span>
+                  <span className="font-bold text-rose-500 font-mono">{voiceData.longestPause}s <span className="text-[9px] text-gray-400 font-normal">({voiceData.numLongPauses} &gt; 2s)</span></span>
+                </div>
+                <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Avg Answer Length</span>
+                  <span className="font-bold text-gray-700 font-mono">{voiceData.averageAnswerLength || 0} words</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-150">
+                <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Recommendation</p>
+                <p className="text-xs text-gray-600 mt-1.5 leading-relaxed font-medium">
+                  {voiceData.wpm < 100
+                    ? "Your speaking rate is somewhat slow. Try to project confidence by picking up the pace slightly."
+                    : voiceData.wpm > 170
+                    ? "You speak very quickly. Try to pace your thoughts and pause occasionally to ensure the listener follows clearly."
+                    : voiceData.fillerCount > (voiceData.totalWords * 0.05)
+                    ? "High density of filler words (um, like, etc.). Try to replace filler sounds with brief silent pauses while thinking."
+                    : "Excellent pacing and clear delivery. Your speech rhythm and vocabulary choices are professional."}
                 </p>
               </div>
             </motion.div>
@@ -435,6 +528,29 @@ function Step3Report({ report }) {
 
 
           </motion.div>
+
+          {voiceData && fillerChartData.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-5 sm:p-8 text-left'>
+              <h3 className="text-base sm:text-lg font-semibold text-gray-700 mb-4 sm:mb-6">
+                Filler Words Distribution
+              </h3>
+
+              <div className='h-64 sm:h-72'>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={fillerChartData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="word" />
+                    <YAxis allowDecimals={false} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </motion.div>
+          )}
 
           <motion.div
             initial={{ opacity: 0 }}

@@ -1,5 +1,4 @@
-export const EAR_CLOSED_THRESHOLD = 0.20;
-export const EAR_OPEN_THRESHOLD = 0.24;
+import { BLINK_CONFIG } from "./constants";
 
 /**
  * Calculates Euclidean distance between two 3D landmarks.
@@ -68,17 +67,16 @@ export class BlinkDetector {
     const dt = (timestampMs - this.lastTimestamp) / 1000;
     this.lastTimestamp = timestampMs;
 
-    // Reject outliers (e.g. backgrounded browser tabs)
     if (dt > 0 && dt < 2.0) {
       this.totalDuration += dt;
     }
 
     let blinkDetected = false;
 
-    // State machine for blink detection with hysteresis thresholds
-    if (!this.eyesClosed && ear < EAR_CLOSED_THRESHOLD) {
+    // State machine for blink detection with configurable hysteresis thresholds
+    if (!this.eyesClosed && ear < BLINK_CONFIG.EAR_CLOSED_THRESHOLD) {
       this.eyesClosed = true;
-    } else if (this.eyesClosed && ear > EAR_OPEN_THRESHOLD) {
+    } else if (this.eyesClosed && ear > BLINK_CONFIG.EAR_OPEN_THRESHOLD) {
       this.eyesClosed = false;
       this.blinkCount++;
       blinkDetected = true;
@@ -89,7 +87,7 @@ export class BlinkDetector {
 
   /**
    * Calculates blinks per minute (BPM).
-   * Defaults to 15 (normal average) during the initial 10-second warmup period.
+   * Defaults to 15 (normal average) during the initial warmup period.
    * @returns {number} Blinks per minute
    */
   getBlinksPerMinute() {
@@ -99,11 +97,11 @@ export class BlinkDetector {
 
   /**
    * Classifies blink rate health status.
-   * Defaults to "Normal" during the first 20 seconds to establish a stable sample size.
+   * Defaults to "Normal" during the first warmup period to establish a stable sample size.
    * @returns {string} One of: "Normal", "Excessive blinking", "Low blinking"
    */
   getBlinkStatus() {
-    if (this.totalDuration < 20) return "Normal";
+    if (this.totalDuration < BLINK_CONFIG.WARMUP_DURATION) return "Normal";
     const bpm = this.getBlinksPerMinute();
     if (bpm > 20) return "Excessive blinking";
     if (bpm < 10) return "Low blinking";

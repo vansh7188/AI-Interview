@@ -11,6 +11,7 @@ import axios from "axios"
 import { ServerUrl } from '../App'
 import { BsArrowRight } from 'react-icons/bs'
 import WebcamPreview from './WebcamPreview'
+import { VoiceAnalyticsManager } from '../utils/voiceAnalytics'
 
 function Step2Interview({ interviewData, onFinish }) {
   const { interviewId, questions, userName } = interviewData;
@@ -32,6 +33,19 @@ function Step2Interview({ interviewData, onFinish }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [voiceGender, setVoiceGender] = useState("female");
   const [subtitle, setSubtitle] = useState("");
+
+  // Voice Analytics integration
+  const [voiceMetrics, setVoiceMetrics] = useState({
+    wpm: 0,
+    totalWords: 0,
+    speakingTime: 0,
+    silenceTime: 0,
+    longestPause: 0,
+    numLongPauses: 0,
+    fillerCount: 0,
+    communicationScore: 100
+  });
+  const voiceAnalyticsRef = useRef(new VoiceAnalyticsManager());
 
 
   const videoRef = useRef(null);
@@ -224,6 +238,38 @@ function Step2Interview({ interviewData, onFinish }) {
 
   }, []);
 
+  // Voice Analytics audio initialization
+  useEffect(() => {
+    const manager = voiceAnalyticsRef.current;
+    manager.initAudio();
+    return () => {
+      manager.close();
+    };
+  }, []);
+
+  // Periodically update speaking/silence durations and persist metrics
+  useEffect(() => {
+    if (isIntroPhase) return;
+
+    const timer = setInterval(() => {
+      const manager = voiceAnalyticsRef.current;
+      manager.updateTime(performance.now());
+      const metrics = manager.getMetrics();
+      setVoiceMetrics(metrics);
+
+      if (interviewId) {
+        localStorage.setItem("voice_analytics_" + interviewId, JSON.stringify(metrics));
+      }
+    }, 200);
+
+    return () => clearInterval(timer);
+  }, [isIntroPhase, interviewId]);
+
+  // Feed transcription updates to Voice Analytics in real time
+  useEffect(() => {
+    voiceAnalyticsRef.current.updateTranscript(answer);
+  }, [answer]);
+
 
   const startMic = () => {
     if (recognitionRef.current && !isAIPlaying) {
@@ -252,6 +298,9 @@ function Step2Interview({ interviewData, onFinish }) {
     if (isSubmitting) return;
     stopMic()
     setIsSubmitting(true)
+    
+    // Log final answer word count in the voice analytics manager
+    voiceAnalyticsRef.current.submitAnswer(answer);
 
     try {
       const result = await axios.post(ServerUrl + "/api/interview/submit-answer", {
@@ -293,8 +342,19 @@ setIsSubmitting(false)
   const finishInterview = async () => {
     stopMic()
     setIsMicOn(false)
+    
+    // Fetch cached visual metrics and current voice metrics
+    const eyeContact = JSON.parse(localStorage.getItem('eye_contact_' + interviewId) || 'null');
+    const blink = JSON.parse(localStorage.getItem('blink_' + interviewId) || 'null');
+    const voiceAnalytics = voiceAnalyticsRef.current.getMetrics();
+
     try {
-      const result = await axios.post(ServerUrl+ "/api/interview/finish" , { interviewId} , {withCredentials:true})
+      const result = await axios.post(ServerUrl+ "/api/interview/finish" , { 
+        interviewId,
+        eyeContact,
+        blink,
+        voiceAnalytics
+      } , {withCredentials:true})
 
       console.log(result.data)
       onFinish(result.data)
@@ -398,6 +458,53 @@ setIsSubmitting(false)
 
 
           </div>
+
+          {/* Voice Analytics Dashboard Card */}
+          {!isIntroPhase && hasConfirmedHardware && (
+            <div className="w-full max-w-md bg-white border border-gray-250 rounded-2xl shadow-md p-5 space-y-4">
+              <div className="flex justify-between items-center pb-2 border-b border-gray-150">
+                <span className="font-bold text-gray-800 flex items-center gap-2 text-sm sm:text-base">
+                  🗣️ Communication Analysis
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 animate-pulse text-nowrap">
+                  Live Feedback
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-emerald-50/40 p-3.5 rounded-2xl border border-emerald-100/50 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Words / Min</span>
+                  <span className="text-2xl font-extrabold text-emerald-600 font-mono mt-0.5">{voiceMetrics.wpm}</span>
+                </div>
+                <div className="bg-cyan-50/40 p-3.5 rounded-2xl border border-cyan-100/50 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Speech Score</span>
+                  <span className="text-2xl font-extrabold text-cyan-600 font-mono mt-0.5">{voiceMetrics.communicationScore}%</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-left">
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Total Words:</span>
+                  <span className="font-bold text-gray-700 font-mono">{voiceMetrics.totalWords}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Fillers:</span>
+                  <span className={`font-bold font-mono ${voiceMetrics.fillerCount > 5 ? "text-amber-500 font-extrabold animate-pulse" : "text-gray-700"}`}>{voiceMetrics.fillerCount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Speaking Time:</span>
+                  <span className="font-bold text-gray-700 font-mono">{Math.floor(voiceMetrics.speakingTime / 60)}m {voiceMetrics.speakingTime % 60}s</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-400">Silence Time:</span>
+                  <span className="font-bold text-gray-700 font-mono">{Math.floor(voiceMetrics.silenceTime / 60)}m {voiceMetrics.silenceTime % 60}s</span>
+                </div>
+                <div className="flex justify-between col-span-2 col-start-1">
+                  <span className="text-gray-400">Longest Pause:</span>
+                  <span className="font-bold text-gray-700 font-mono">{voiceMetrics.longestPause}s <span className="text-[9px] font-normal text-gray-400">({voiceMetrics.numLongPauses} pauses &gt;2s)</span></span>
+                </div>
+              </div>
+            </div>
+          )}
+
         </div>
 
         {/* Text section */}

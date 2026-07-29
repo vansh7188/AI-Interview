@@ -37,6 +37,31 @@ const interviewSchema = new mongoose.Schema({
     },
     questions:[questionsSchema],
 
+    eyeContact: {
+      percentage: Number,
+      longestDistraction: Number,
+      timeLookingAway: Number,
+      quality: String
+    },
+
+    blink: {
+      blinkCount: Number,
+      blinkRate: Number,
+      status: String
+    },
+
+    voiceAnalytics: {
+      wpm: Number,
+      totalWords: Number,
+      speakingTime: Number,
+      silenceTime: Number,
+      longestPause: Number,
+      numLongPauses: Number,
+      fillerCount: Number,
+      communicationScore: Number,
+      fillerOccurrences: mongoose.Schema.Types.Mixed
+    },
+
     finalScore: { type: Number, default: 0 },
 
     status: {
