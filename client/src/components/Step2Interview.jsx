@@ -3,17 +3,20 @@ import maleVideo from "../assets/videos/male-ai.mp4"
 import femaleVideo from "../assets/videos/female-ai.mp4"
 import Timer from './Timer'
 import { motion } from "motion/react"
-import { FaMicrophone, FaMicrophoneSlash } from "react-icons/fa";
+import { FaMicrophone, FaMicrophoneSlash, FaCheckCircle, FaTimesCircle, FaExclamationTriangle } from "react-icons/fa";
 import { useState } from 'react'
 import { useRef } from 'react'
 import { useEffect } from 'react'
 import axios from "axios"
 import { ServerUrl } from '../App'
 import { BsArrowRight } from 'react-icons/bs'
+import WebcamPreview from './WebcamPreview'
 
 function Step2Interview({ interviewData, onFinish }) {
   const { interviewId, questions, userName } = interviewData;
   const [isIntroPhase, setIsIntroPhase] = useState(true);
+  const [hasConfirmedHardware, setHasConfirmedHardware] = useState(false);
+  const [isCameraAllowed, setIsCameraAllowed] = useState(null);
 
   const [isMicOn, setIsMicOn] = useState(true);
   const recognitionRef = useRef(null);
@@ -138,7 +141,7 @@ function Step2Interview({ interviewData, onFinish }) {
 
 
   useEffect(() => {
-    if (!selectedVoice) {
+    if (!selectedVoice || !hasConfirmedHardware) {
       return;
     }
     const runIntro = async () => {
@@ -172,7 +175,7 @@ function Step2Interview({ interviewData, onFinish }) {
     runIntro()
 
 
-  }, [selectedVoice, isIntroPhase, currentIndex])
+  }, [selectedVoice, isIntroPhase, currentIndex, hasConfirmedHardware])
 
 
 
@@ -345,6 +348,13 @@ setIsSubmitting(false)
             />
           </div>
 
+          {/* User Webcam Preview */}
+          <div className='w-full max-w-md rounded-2xl overflow-hidden shadow-lg border border-gray-100'>
+            <WebcamPreview 
+              onPermissionChange={(allowed) => setIsCameraAllowed(allowed)} 
+            />
+          </div>
+
           {/* subtitle */}
           {subtitle && (
             <div className='w-full max-w-md bg-gray-50 border border-gray-200 rounded-xl p-4 shadow-sm'>
@@ -396,58 +406,139 @@ setIsSubmitting(false)
             AI Smart Interview
           </h2>
 
+          {hasConfirmedHardware ? (
+            <>
+              {!isIntroPhase && (<div className='relative mb-6 bg-gray-50 p-4 sm:p-6 rounded-2xl border border-gray-200 shadow-sm'>
+                <p className='text-xs sm:text-sm text-gray-400 mb-2'>
+                  Question {currentIndex + 1} of {questions.length}
+                </p>
 
-          {!isIntroPhase && (<div className='relative mb-6 bg-gray-50 p-4 sm:p-6 rounded-2xl border border-gray-200 shadow-sm'>
-            <p className='text-xs sm:text-sm text-gray-400 mb-2'>
-              Question {currentIndex + 1} of {questions.length}
-            </p>
-
-            <div className='text-base sm:text-lg font-semibold text-gray-800 leading-relaxed '>{currentQuestion?.question}</div>
-          </div>)
-          }
-          <textarea
-            placeholder="Type your answer here..."
-            onChange={(e) => setAnswer(e.target.value)}
-            value={answer}
-            className="flex-1 bg-gray-100 p-4 sm:p-6 rounded-2xl resize-none outline-none border border-gray-200 focus:ring-2 focus:ring-emerald-500 transition text-gray-800" />
+                <div className='text-base sm:text-lg font-semibold text-gray-800 leading-relaxed '>{currentQuestion?.question}</div>
+              </div>)
+              }
+              <textarea
+                placeholder="Type your answer here..."
+                onChange={(e) => setAnswer(e.target.value)}
+                value={answer}
+                className="flex-1 bg-gray-100 p-4 sm:p-6 rounded-2xl resize-none outline-none border border-gray-200 focus:ring-2 focus:ring-emerald-500 transition text-gray-800" />
 
 
-         {!feedback ? ( <div className='flex items-center gap-4 mt-6'>
-            <motion.button
-              onClick={toggleMic}
-              whileTap={{ scale: 0.9 }}
-              className='w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-black text-white shadow-lg'>
-              {isMicOn ? <FaMicrophone size={20} /> : <FaMicrophoneSlash size={20}/>}
-            </motion.button>
+             {!feedback ? ( <div className='flex items-center gap-4 mt-6'>
+                <motion.button
+                  onClick={toggleMic}
+                  whileTap={{ scale: 0.9 }}
+                  className='w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-black text-white shadow-lg'>
+                  {isMicOn ? <FaMicrophone size={20} /> : <FaMicrophoneSlash size={20}/>}
+                </motion.button>
 
-            <motion.button
-            onClick={submitAnswer}
-            disabled={isSubmitting}
-              whileTap={{ scale: 0.95 }}
-              className='flex-1 bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 sm:py-4 rounded-2xl shadow-lg hover:opacity-90 transition font-semibold disabled:bg-gray-500'>
-              {isSubmitting?"Submitting...":"Submit Answer"}
+                <motion.button
+                onClick={submitAnswer}
+                disabled={isSubmitting}
+                  whileTap={{ scale: 0.95 }}
+                  className='flex-1 bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 sm:py-4 rounded-2xl shadow-lg hover:opacity-90 transition font-semibold disabled:bg-gray-500'>
+                  {isSubmitting?"Submitting...":"Submit Answer"}
 
-            </motion.button>
+                </motion.button>
 
-          </div>):(
-            <motion.div 
-             initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-            className='mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm'>
-              <p className='text-emerald-700 font-medium mb-4'>{feedback}</p>
+              </div>):(
+                <motion.div 
+                 initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                className='mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm'>
+                  <p className='text-emerald-700 font-medium mb-4'>{feedback}</p>
 
-              <button
-              onClick={handleNext}
+                  <button
+                  onClick={handleNext}
 
-               className='w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1'>
-                Next Question <BsArrowRight size={18}/>
-              </button>
+                   className='w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1'>
+                    Next Question <BsArrowRight size={18}/>
+                  </button>
 
-            </motion.div>
+                </motion.div>
+              )}
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col justify-between">
+              <div className="space-y-6">
+                <div>
+                  <span className="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-full">
+                    Device Check
+                  </span>
+                  <h3 className="text-2xl font-bold text-gray-800 mt-2">
+                    Prepare for your Interview
+                  </h3>
+                  <p className="text-gray-600 text-sm mt-1">
+                    Let's make sure everything is working perfectly before we start.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Camera Check */}
+                  <div className="flex items-start space-x-3 bg-gray-50 border border-gray-100 p-4 rounded-xl">
+                    <div className="mt-0.5">
+                      {isCameraAllowed === true ? (
+                        <FaCheckCircle className="text-emerald-500 text-lg" />
+                      ) : isCameraAllowed === false ? (
+                        <FaExclamationTriangle className="text-amber-500 text-lg" />
+                      ) : (
+                        <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-800">Camera Access</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {isCameraAllowed === true 
+                          ? "Camera detected and live feed active." 
+                          : isCameraAllowed === false 
+                          ? "Camera is blocked or unavailable. You can still continue, but video features will be disabled." 
+                          : "Requesting access to your camera..."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Audio / Mic Check */}
+                  <div className="flex items-start space-x-3 bg-gray-50 border border-gray-100 p-4 rounded-xl">
+                    <div className="mt-0.5">
+                      {"webkitSpeechRecognition" in window ? (
+                        <FaCheckCircle className="text-emerald-500 text-lg" />
+                      ) : (
+                        <FaTimesCircle className="text-rose-500 text-lg" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-800">Voice Recognition</p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {"webkitSpeechRecognition" in window 
+                          ? "Browser speech engine is compatible and ready." 
+                          : "Your browser does not support Speech Recognition. Please use Google Chrome or Microsoft Edge."}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Tips Check */}
+                  <div className="bg-emerald-50/50 border border-emerald-100 p-4 rounded-xl">
+                    <p className="text-xs font-semibold text-emerald-800 mb-1.5 uppercase tracking-wider">Quick Interview Tips</p>
+                    <ul className="list-disc list-inside text-xs text-emerald-700 space-y-1">
+                      <li>Ensure your room has good lighting and you are clearly visible.</li>
+                      <li>Find a quiet environment to allow clear voice recording.</li>
+                      <li>Speak clearly and pace yourself; there's no rush!</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <motion.button
+                onClick={() => setHasConfirmedHardware(true)}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-4 rounded-2xl shadow-lg hover:opacity-95 transition font-semibold text-center mt-8 cursor-pointer"
+              >
+                Enter Interview Room
+              </motion.button>
+            </div>
           )}
         </div>
       </div>
-
     </div>
   )
 }
