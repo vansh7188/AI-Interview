@@ -3,30 +3,90 @@ import { BsRobot } from "react-icons/bs";
 import { IoSparkles } from "react-icons/io5";
 import { motion } from "motion/react"
 import { FcGoogle } from "react-icons/fc";
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { auth, provider } from '../utils/firebase';
 import axios from 'axios';
 import { ServerUrl } from '../App';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { setUserData } from '../redux/userSlice';
+import { useNavigate } from 'react-router-dom';
 function Auth({isModel = false}) {
     const dispatch = useDispatch()
+    const { userData } = useSelector((state) => state.user)
+    const navigate = useNavigate()
+    const [loading, setLoading] = React.useState(false)
+
+    React.useEffect(() => {
+        if (userData && !isModel) {
+            navigate('/')
+        }
+    }, [userData, isModel, navigate])
+
+    React.useEffect(() => {
+        const handleRedirectResult = async () => {
+            try {
+                setLoading(true);
+                const response = await getRedirectResult(auth);
+                if (response) {
+                    let User = response.user;
+                    let name = User.displayName || User.email.split("@")[0];
+                    let email = User.email;
+                    const result = await axios.post(ServerUrl + "/api/auth/google" , {name , email} , {withCredentials:true});
+                    dispatch(setUserData(result.data));
+                }
+            } catch (error) {
+                console.error("Firebase redirect result error:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        handleRedirectResult();
+    }, [dispatch]);
 
     const handleGoogleAuth = async () => {
+        setLoading(true);
+        let popupResolved = false;
+
+        // Fallback to redirect if popup communication hangs (e.g. third-party cookies blocked)
+        const timeoutId = setTimeout(async () => {
+            if (!popupResolved) {
+                console.warn("Popup login timed out, falling back to redirect...");
+                try {
+                    await signInWithRedirect(auth, provider);
+                } catch (redirectError) {
+                    console.error("Redirect login error:", redirectError);
+                    dispatch(setUserData(null));
+                    setLoading(false);
+                }
+            }
+        }, 3500);
+
         try {
-            const response = await signInWithPopup(auth,provider)
-            let User = response.user
-            let name = User.displayName
-            let email = User.email
-            const result = await axios.post(ServerUrl + "/api/auth/google" , {name , email} , {withCredentials:true})
-            dispatch(setUserData(result.data))
+            const response = await signInWithPopup(auth, provider);
+            popupResolved = true;
+            clearTimeout(timeoutId);
             
-
-
-            
+            let User = response.user;
+            let name = User.displayName || User.email.split("@")[0];
+            let email = User.email;
+            const result = await axios.post(ServerUrl + "/api/auth/google" , {name , email} , {withCredentials:true});
+            dispatch(setUserData(result.data));
         } catch (error) {
-            console.log(error)
-              dispatch(setUserData(null))
+            clearTimeout(timeoutId);
+            if (!popupResolved) {
+                console.warn("Popup blocked or failed, falling back to redirect:", error);
+                try {
+                    await signInWithRedirect(auth, provider);
+                } catch (redirectError) {
+                    console.error("Redirect login error:", redirectError);
+                    dispatch(setUserData(null));
+                    setLoading(false);
+                }
+            }
+        } finally {
+            if (popupResolved) {
+                setLoading(false);
+            }
         }
     }
   return (
@@ -67,14 +127,17 @@ function Auth({isModel = false}) {
 
 
             <motion.button 
+            disabled={loading}
             onClick={handleGoogleAuth}
             whileHover={{opacity:0.9 , scale:1.03}}
             whileTap={{opacity:1 , scale:0.98}}
-            className='w-full flex items-center justify-center gap-3 py-3 bg-black text-white rounded-full shadow-md '>
-                <FcGoogle size={20}/>
-                Continue with Google
-
-   
+            className={`w-full flex items-center justify-center gap-3 py-3 rounded-full shadow-md ${loading ? 'bg-gray-700 cursor-not-allowed text-gray-300' : 'bg-black text-white'}`}>
+                {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                    <FcGoogle size={20}/>
+                )}
+                {loading ? "Authenticating..." : "Continue with Google"}
             </motion.button>
         </motion.div>
 

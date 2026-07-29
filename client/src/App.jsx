@@ -13,22 +13,33 @@ import InterviewReport from './pages/InterviewReport'
 import CareerIntelligence from './pages/CareerIntelligence'
 import ReferralHub from './pages/ReferralHub'
 
+import { auth } from './utils/firebase'
+
 export const ServerUrl = (import.meta.env.VITE_SERVER_URL || "https://ai-interview-backend-tbyr.onrender.com").replace(/\/$/, "")
 
 function App() {
 
   const dispatch = useDispatch()
   useEffect(()=>{
-    const getUser = async () => {
-      try {
-        const result = await axios.get(ServerUrl + "/api/user/current-user", {withCredentials:true})
-        dispatch(setUserData(result.data))
-      } catch (error) {
-        console.log(error)
+    const unsubscribe = auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        try {
+          const token = await user.getIdToken()
+          const result = await axios.get(ServerUrl + "/api/user/current-user", {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          })
+          dispatch(setUserData(result.data))
+        } catch (error) {
+          console.log(error)
+          dispatch(setUserData(null))
+        }
+      } else {
         dispatch(setUserData(null))
       }
-    }
-    getUser()
+    })
+    return () => unsubscribe()
 
   },[dispatch])
   return (

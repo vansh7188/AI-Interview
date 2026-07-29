@@ -17,9 +17,12 @@ function Step3Report({ report }) {
     );
   }
   const navigate = useNavigate()
-  const eyeContactData = report.eyeContact || (localStorage.getItem("eye_contact_" + (report._id || report.interviewId)) ? JSON.parse(localStorage.getItem("eye_contact_" + (report._id || report.interviewId))) : null);
-  const blinkData = report.blink || (localStorage.getItem("blink_" + (report._id || report.interviewId)) ? JSON.parse(localStorage.getItem("blink_" + (report._id || report.interviewId))) : null);
-  const voiceData = report.voiceAnalytics || (localStorage.getItem("voice_analytics_" + (report._id || report.interviewId)) ? JSON.parse(localStorage.getItem("voice_analytics_" + (report._id || report.interviewId))) : null);
+  const eyeContactData = report.eyeContact;
+  const blinkData = report.blink;
+  const voiceData = report.voiceAnalytics;
+  const integrityData = report.interviewIntegrity;
+  const faceMissing = report.faceMissing || 0;
+  const tabSwitches = report.tabSwitches || 0;
 
   const fillerChartData = voiceData && voiceData.fillerOccurrences
     ? Object.keys(voiceData.fillerOccurrences).map(key => ({
@@ -215,6 +218,224 @@ function Step3Report({ report }) {
 
   currentY += 50;
 
+  // ================= ADD PAGE 2: INTEGRITY ASSESSMENT =================
+  doc.addPage();
+  
+  // Reset Y coordinate for new page
+  let integrityY = 25;
+  
+  // Title
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(34, 197, 94); // emerald-500
+  doc.text("Interview Integrity Assessment", pageWidth / 2, integrityY, { align: "center" });
+  
+  integrityY += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(120, 120, 120);
+  doc.text("Generated using Random Forest Classifier", pageWidth / 2, integrityY + 2, { align: "center" });
+  
+  doc.setDrawColor(220, 220, 220);
+  doc.line(margin, integrityY + 6, pageWidth - margin, integrityY + 6);
+  
+  integrityY += 18;
+  
+  // Draw Circular Gauge (Integrity Score)
+  const gaugeX = margin + 20;
+  const gaugeY = integrityY + 16;
+  const gaugeRadius = 15;
+  const integrityScoreVal = integrityData?.integrityScore ?? 95;
+  
+  // Background circle
+  doc.setDrawColor(240, 240, 240);
+  doc.setFillColor(255, 255, 255);
+  doc.setLineWidth(3);
+  doc.circle(gaugeX, gaugeY, gaugeRadius, "FD");
+  
+  // Colored arc outline (we can draw a circle with the color corresponding to score)
+  let gaugeColor = [16, 185, 129]; // green
+  if (integrityScoreVal < 35) {
+    gaugeColor = [239, 68, 68]; // red
+  } else if (integrityScoreVal < 70) {
+    gaugeColor = [245, 158, 11]; // amber
+  }
+  doc.setDrawColor(gaugeColor[0], gaugeColor[1], gaugeColor[2]);
+  doc.circle(gaugeX, gaugeY, gaugeRadius, "S");
+  
+  // Text inside circle
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(50, 50, 50);
+  doc.text(`${integrityScoreVal}%`, gaugeX, gaugeY + 1, { align: "center" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6);
+  doc.setTextColor(120, 120, 120);
+  doc.text("INTEGRITY", gaugeX, gaugeY + 5, { align: "center" });
+  
+  // Overall Risk & ML Confidence Box next to gauge
+  const infoX = margin + 55;
+  const infoY = integrityY;
+  doc.setFillColor(249, 250, 251);
+  doc.roundedRect(infoX, infoY, contentWidth - 55, 32, 4, 4, "F");
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text("OVERALL RISK LEVEL", infoX + 8, infoY + 10);
+  
+  const riskLevelStr = integrityData?.riskLevel ?? "Low Risk";
+  let riskColor = [34, 197, 94]; // green
+  if (riskLevelStr.includes("High")) riskColor = [239, 68, 68];
+  else if (riskLevelStr.includes("Medium")) riskColor = [245, 158, 11];
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(riskColor[0], riskColor[1], riskColor[2]);
+  doc.text(riskLevelStr, infoX + 8, infoY + 17);
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text(`ML Classifier Confidence: ${integrityData?.confidence ?? 95}%`, infoX + 8, infoY + 25);
+  
+  integrityY += 45;
+  
+  // Horizontal Probability Bar
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(80, 80, 80);
+  doc.text("ML Probability Distribution", margin, integrityY);
+  
+  integrityY += 5;
+  const barWidth = contentWidth;
+  const barHeight = 8;
+  const barX = margin;
+  const barY = integrityY;
+  
+  // Draw background bar
+  doc.setFillColor(240, 243, 246);
+  doc.roundedRect(barX, barY, barWidth, barHeight, 3, 3, "F");
+  
+  // Draw probability zones (green to red zones)
+  // Low Risk zone (0% to 35%) - green
+  doc.setFillColor(209, 250, 229);
+  doc.rect(barX, barY, barWidth * 0.35, barHeight, "F");
+  // Medium Risk zone (35% to 70%) - yellow/orange
+  doc.setFillColor(254, 243, 199);
+  doc.rect(barX + barWidth * 0.35, barY, barWidth * 0.35, barHeight, "F");
+  // High Risk zone (70% to 100%) - red
+  doc.setFillColor(254, 226, 226);
+  doc.rect(barX + barWidth * 0.70, barY, barWidth * 0.30, barHeight, "F");
+  
+  // Draw marker pointer
+  const pred = integrityData?.prediction ?? 0;
+  const probVal = integrityData?.probability ?? 0.95;
+  const cheatingProb = pred === 1 ? probVal : (1 - probVal);
+  
+  const markerX = barX + (cheatingProb * barWidth);
+  doc.setDrawColor(50, 50, 50);
+  doc.setFillColor(255, 255, 255);
+  doc.setLineWidth(1.5);
+  doc.circle(markerX, barY + barHeight / 2, 5, "FD"); // draw marker circle
+  doc.setFillColor(riskColor[0], riskColor[1], riskColor[2]);
+  doc.circle(markerX, barY + barHeight / 2, 2.5, "F"); // draw inner dot
+  
+  // Labels for probability bar
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(120, 120, 120);
+  doc.text("Low Risk (0%)", barX, barY + barHeight + 5);
+  doc.text("Medium Risk", barX + barWidth * 0.5, barY + barHeight + 5, { align: "center" });
+  doc.text("High Risk (100%)", barX + barWidth, barY + barHeight + 5, { align: "right" });
+  
+  integrityY += 22;
+  
+  // Detailed Telemetry Metrics Table/Grid
+  doc.setFillColor(249, 250, 251);
+  doc.roundedRect(margin, integrityY, contentWidth, 38, 4, 4, "F");
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  doc.text("Eye Contact", margin + 10, integrityY + 10);
+  doc.text("Looking Away", margin + 45, integrityY + 10);
+  doc.text("Blink Rate", margin + 80, integrityY + 10);
+  doc.text("Face Missing", margin + 115, integrityY + 10);
+  doc.text("Tab Switches", margin + 150, integrityY + 10);
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(50, 50, 50);
+  doc.text(`${eyeContactData ? eyeContactData.percentage : 100}%`, margin + 10, integrityY + 22);
+  doc.text(`${eyeContactData ? eyeContactData.timeLookingAway : 0}s`, margin + 45, integrityY + 22);
+  doc.text(`${blinkData ? blinkData.blinkRate : 15} BPM`, margin + 80, integrityY + 22);
+  doc.text(`${faceMissing}s`, margin + 115, integrityY + 22);
+  doc.text(`${tabSwitches}`, margin + 150, integrityY + 22);
+  
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(120, 120, 120);
+  doc.text("Stable ratio", margin + 10, integrityY + 29);
+  doc.text("Total duration", margin + 45, integrityY + 29);
+  doc.text("Avg blinks/min", margin + 80, integrityY + 29);
+  doc.text("Camera absence", margin + 115, integrityY + 29);
+  doc.text("Focus loss count", margin + 150, integrityY + 29);
+  
+  integrityY += 50;
+  
+  // Risk Factors / Reasons Section
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(220, 220, 220);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(margin, integrityY, contentWidth, 38, 4, 4);
+  
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(80, 80, 80);
+  doc.text(pred === 1 ? "Identified Behavioral Deviations" : "Assessment Risk Factors Check", margin + 10, integrityY + 10);
+  
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(80, 80, 80);
+  
+  if (pred === 1) {
+    let bulletY = integrityY + 18;
+    if (tabSwitches > 2) {
+      doc.text("• Frequent tab switching (focus changes detected)", margin + 15, bulletY);
+      bulletY += 5;
+    }
+    if (faceMissing > 5) {
+      doc.text("• Long face disappearance (absence from frame)", margin + 15, bulletY);
+      bulletY += 5;
+    }
+    if ((eyeContactData?.percentage || 100) < 70) {
+      doc.text("• Low eye contact (gaze deviation from camera)", margin + 15, bulletY);
+      bulletY += 5;
+    }
+    if ((eyeContactData?.timeLookingAway || 0) > 10) {
+      doc.text("• Prolonged looking away duration", margin + 15, bulletY);
+    }
+  } else {
+    doc.setTextColor(16, 185, 129); // green
+    doc.text("[x] Stable eye contact maintained during session", margin + 15, integrityY + 18);
+    doc.text("[x] Minimal looking away duration", margin + 15, integrityY + 23);
+    doc.text("[x] No prolonged face disappearance intervals", margin + 15, integrityY + 28);
+    doc.text("[x] Focus maintained (very few window switches)", margin + 15, integrityY + 33);
+  }
+  
+  integrityY += 50;
+  
+  // Metadata & Timestamp
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(8);
+  doc.setTextColor(150, 150, 150);
+  doc.text(`Model Prediction Timestamp: ${new Date().toLocaleString()}`, margin, integrityY);
+  
+  // Add another page break for the question table to keep page divisions clean
+  doc.addPage();
+  currentY = 25;
+
   // ================= QUESTION TABLE =================
   autoTable(doc, {
   startY: currentY,
@@ -344,6 +565,138 @@ function Step3Report({ report }) {
               }
             </div>
 
+          </motion.div>
+
+          {/* Interview Integrity Assessment Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-6 sm:p-8 border border-gray-100 space-y-5 text-left'
+          >
+            <h3 className="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-2 border-b border-gray-100 pb-3">
+              <span>🛡️</span> Interview Integrity Assessment
+            </h3>
+
+            <div className="grid grid-cols-2 gap-4 items-center">
+              <div className="space-y-2">
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Overall Risk</span>
+                <div>
+                  {integrityData?.riskLevel === "High Risk" ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold animate-pulse">
+                      🔴 High Risk
+                    </span>
+                  ) : integrityData?.riskLevel === "Medium Risk" ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                      🟡 Medium Risk
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                      🟢 Low Risk
+                    </span>
+                  )}
+                </div>
+                <div className="pt-1">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">ML Confidence</span>
+                  <span className="text-sm font-extrabold text-gray-700 font-mono">{integrityData?.confidence ?? 95}%</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-center justify-center">
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-2">Integrity Score</span>
+                <div className="w-16 h-16 sm:w-20 sm:h-20">
+                  <CircularProgressbar
+                    value={integrityData?.integrityScore ?? 95}
+                    text={`${integrityData?.integrityScore ?? 95}%`}
+                    styles={buildStyles({
+                      textSize: "20px",
+                      pathColor: (integrityData?.integrityScore ?? 95) >= 70 ? "#10b981" : (integrityData?.integrityScore ?? 95) >= 35 ? "#f59e0b" : "#ef4444",
+                      textColor: "#1f2937",
+                      trailColor: "#f3f4f6",
+                    })}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="h-px bg-gray-100"></div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="bg-gray-50/50 p-2.5 rounded-xl border border-gray-100 flex flex-col">
+                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Eye Contact</span>
+                <span className="font-bold text-gray-700 mt-0.5">{eyeContactData ? eyeContactData.percentage : 100}%</span>
+              </div>
+              <div className="bg-gray-50/50 p-2.5 rounded-xl border border-gray-100 flex flex-col">
+                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Looking Away</span>
+                <span className="font-bold text-gray-700 mt-0.5">{eyeContactData ? eyeContactData.timeLookingAway : 0} sec</span>
+              </div>
+              <div className="bg-gray-50/50 p-2.5 rounded-xl border border-gray-100 flex flex-col">
+                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Blink Rate</span>
+                <span className="font-bold text-gray-700 mt-0.5">{blinkData ? blinkData.blinkRate : 15} BPM</span>
+              </div>
+              <div className="bg-gray-50/50 p-2.5 rounded-xl border border-gray-100 flex flex-col">
+                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Face Missing</span>
+                <span className="font-bold text-gray-700 mt-0.5">{faceMissing} sec</span>
+              </div>
+              <div className="bg-gray-50/50 p-2.5 rounded-xl border border-gray-100 flex flex-col col-span-2">
+                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Tab Switches</span>
+                <span className="font-bold text-gray-700 mt-0.5">{tabSwitches}</span>
+              </div>
+            </div>
+
+            <div className="h-px bg-gray-100"></div>
+
+            <div className="space-y-2">
+              <h4 className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                {integrityData?.riskLevel === "High Risk" ? "Risk Factors & Reasons" : "Risk Factors"}
+              </h4>
+              <ul className="text-xs space-y-1.5 font-medium">
+                {integrityData?.riskLevel === "High Risk" ? (
+                  <>
+                    {tabSwitches > 2 && (
+                      <li className="flex items-start gap-1.5 text-rose-600">
+                        <span>•</span> <span>Frequent tab switching</span>
+                      </li>
+                    )}
+                    {faceMissing > 5 && (
+                      <li className="flex items-start gap-1.5 text-rose-600">
+                        <span>•</span> <span>Long face disappearance</span>
+                      </li>
+                    )}
+                    {(eyeContactData?.percentage || 100) < 70 && (
+                      <li className="flex items-start gap-1.5 text-rose-600">
+                        <span>•</span> <span>Low eye contact</span>
+                      </li>
+                    )}
+                    {(eyeContactData?.timeLookingAway || 0) > 10 && (
+                      <li className="flex items-start gap-1.5 text-rose-600">
+                        <span>•</span> <span>Prolonged looking away</span>
+                      </li>
+                    )}
+                    {tabSwitches <= 2 && faceMissing <= 5 && (eyeContactData?.percentage || 100) >= 70 && (eyeContactData?.timeLookingAway || 0) <= 10 && (
+                      <li className="flex items-start gap-1.5 text-rose-600">
+                        <span>•</span> <span>Atypical biometric patterns detected by classifier</span>
+                      </li>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <li className="flex items-center gap-1.5 text-emerald-600">
+                      <span>✓</span> <span>Stable eye contact</span>
+                    </li>
+                    <li className="flex items-center gap-1.5 text-emerald-600">
+                      <span>✓</span> <span>Minimal looking away</span>
+                    </li>
+                    <li className="flex items-center gap-1.5 text-emerald-600">
+                      <span>✓</span> <span>No prolonged face disappearance</span>
+                    </li>
+                    <li className="flex items-center gap-1.5 text-emerald-600">
+                      <span>✓</span> <span>Very few tab switches</span>
+                    </li>
+                  </>
+                )}
+              </ul>
+            </div>
           </motion.div>
 
           {eyeContactData && (

@@ -14,6 +14,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { setUserData } from '../redux/userSlice';
 import { useLocation } from 'react-router-dom';
 
+import { auth } from '../utils/firebase';
+
 function Step1SetUp({ onStart }) {
     const {userData}= useSelector((state)=>state.user)
     const dispatch = useDispatch()
@@ -40,7 +42,15 @@ function Step1SetUp({ onStart }) {
         formdata.append("resume", resumeFile)
 
         try {
-            const result = await axios.post(ServerUrl + "/api/interview/resume", formdata, { withCredentials: true })
+            const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+            const headers = {}
+            if (token) {
+                headers["Authorization"] = `Bearer ${token}`
+            }
+            const result = await axios.post(ServerUrl + "/api/interview/resume", formdata, { 
+                headers,
+                withCredentials: true 
+            })
 
             console.log(result.data)
 
@@ -62,13 +72,21 @@ function Step1SetUp({ onStart }) {
     const handleStart = async () => {
         setLoading(true)
         try {
-           const result = await axios.post(ServerUrl + "/api/interview/generate-questions" , {role, experience, mode , resumeText, projects, skills } , {withCredentials:true}) 
-           console.log(result.data)
-           if(userData){
-            dispatch(setUserData({...userData , credits:result.data.creditsLeft}))
-           }
-           setLoading(false)
-           onStart(result.data)
+            const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+            const headers = {}
+            if (token) {
+                headers["Authorization"] = `Bearer ${token}`
+            }
+            const result = await axios.post(ServerUrl + "/api/interview/generate-questions" , {role, experience, mode , resumeText, projects, skills } , {
+                headers,
+                withCredentials:true
+            }) 
+            console.log(result.data)
+            if(userData){
+             dispatch(setUserData({...userData , credits:result.data.creditsLeft}))
+            }
+            setLoading(false)
+            onStart(result.data)
 
         } catch (error) {
             console.log(error)

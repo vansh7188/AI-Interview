@@ -12,6 +12,7 @@ import { ServerUrl } from '../App'
 import { BsArrowRight } from 'react-icons/bs'
 import WebcamPreview from './WebcamPreview'
 import { VoiceAnalyticsManager } from '../utils/voiceAnalytics'
+import { auth } from '../utils/firebase'
 
 function Step2Interview({ interviewData, onFinish }) {
   const { interviewId, questions, userName } = interviewData;
@@ -303,20 +304,28 @@ function Step2Interview({ interviewData, onFinish }) {
     voiceAnalyticsRef.current.submitAnswer(answer);
 
     try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+      const headers = {}
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`
+      }
       const result = await axios.post(ServerUrl + "/api/interview/submit-answer", {
         interviewId,
         questionIndex: currentIndex,
         answer,
         timeTaken:
           currentQuestion.timeLimit - timeLeft,
-      } , {withCredentials:true})
+      } , {
+        headers,
+        withCredentials:true
+      })
 
       setFeedback(result.data.feedback)
       speakText(result.data.feedback)
       setIsSubmitting(false)
     } catch (error) {
-console.log(error)
-setIsSubmitting(false)
+      console.log(error)
+      setIsSubmitting(false)
     }
   }
 
@@ -347,14 +356,26 @@ setIsSubmitting(false)
     const eyeContact = JSON.parse(localStorage.getItem('eye_contact_' + interviewId) || 'null');
     const blink = JSON.parse(localStorage.getItem('blink_' + interviewId) || 'null');
     const voiceAnalytics = voiceAnalyticsRef.current.getMetrics();
+    const faceMissing = parseInt(localStorage.getItem('face_missing_' + interviewId) || '0', 10);
+    const tabSwitches = parseInt(localStorage.getItem('tab_switches_' + interviewId) || '0', 10);
 
     try {
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+      const headers = {}
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`
+      }
       const result = await axios.post(ServerUrl+ "/api/interview/finish" , { 
         interviewId,
         eyeContact,
         blink,
-        voiceAnalytics
-      } , {withCredentials:true})
+        voiceAnalytics,
+        faceMissing,
+        tabSwitches
+      } , {
+        headers,
+        withCredentials:true
+      })
 
       console.log(result.data)
       onFinish(result.data)
@@ -362,6 +383,38 @@ setIsSubmitting(false)
       console.log(error)
     }
   }
+
+  useEffect(() => {
+    let lastSwitchTime = 0;
+    localStorage.setItem('tab_switches_' + interviewId, '0');
+
+    const handleSwitch = () => {
+      const now = Date.now();
+      if (now - lastSwitchTime > 1000) {
+        lastSwitchTime = now;
+        const currentCount = parseInt(localStorage.getItem('tab_switches_' + interviewId) || '0', 10);
+        localStorage.setItem('tab_switches_' + interviewId, (currentCount + 1).toString());
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        handleSwitch();
+      }
+    };
+
+    const handleBlur = () => {
+      handleSwitch();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", handleBlur);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", handleBlur);
+    };
+  }, [interviewId]);
 
 
    useEffect(() => {

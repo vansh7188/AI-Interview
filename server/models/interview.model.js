@@ -62,6 +62,16 @@ const interviewSchema = new mongoose.Schema({
       fillerOccurrences: mongoose.Schema.Types.Mixed
     },
 
+    faceMissing: { type: Number, default: 0 },
+    tabSwitches: { type: Number, default: 0 },
+    interviewIntegrity: {
+      riskLevel: { type: String, default: "Low" },
+      probability: { type: Number, default: 0 },
+      confidence: { type: Number, default: 0 },
+      prediction: { type: Number, default: 0 },
+      integrityScore: { type: Number, default: 100 }
+    },
+
     finalScore: { type: Number, default: 0 },
 
     status: {

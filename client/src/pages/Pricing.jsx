@@ -7,6 +7,7 @@ import { ServerUrl } from '../App';
 import { useDispatch } from 'react-redux';
 import { setUserData } from '../redux/userSlice';
 import DummyPaymentDashboard from '../components/payment/DummyPaymentDashboard';
+import { auth } from '../utils/firebase';
 function Pricing() {
   const navigate = useNavigate()
   const [selectedPlan, setSelectedPlan] = useState("free");
@@ -72,11 +73,20 @@ function Pricing() {
       plan.id === "basic" ? 100 :
       plan.id === "pro" ? 500 : 0;
 
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+      const headers = {}
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`
+      }
+
       const result = await axios.post(ServerUrl + "/api/payment/dummy" , {
         planId: plan.id,
         amount: amount,
         credits: plan.credits,
-      },{withCredentials:true})
+      },{
+        headers,
+        withCredentials:true
+      })
 
       dispatch(setUserData(result.data.user))
       setSuccessPayment(result.data.payment || null)
@@ -107,7 +117,15 @@ function Pricing() {
   const fetchPaymentHistory = async () => {
     try {
       setLoadingHistory(true);
-      const result = await axios.get(ServerUrl + "/api/payment/history", { withCredentials: true });
+      const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+      const headers = {}
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`
+      }
+      const result = await axios.get(ServerUrl + "/api/payment/history", { 
+        headers,
+        withCredentials: true 
+      });
       setTransactions(result.data.payments || []);
     } catch (error) {
       setTransactions([]);

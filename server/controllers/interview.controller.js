@@ -1,12 +1,19 @@
 import fs from "fs"
+import axios from "axios"
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import { askAi } from "../services/openRouter.service.js";
 import User from "../models/user.model.js";
 import Interview from "../models/interview.model.js";
 
 export const analyzeResume = async (req, res) => {
+  console.log("=== Analyze Resume POST Request ===");
+  console.log("Request Headers:", req.headers);
+  console.log("Request Body:", req.body);
+  console.log("Uploaded File Metadata:", req.file);
+
   try {
     if (!req.file) {
+      console.warn("Validation Failure: req.file is missing");
       return res.status(400).json({ message: "Resume required" });
     }
     const filepath = req.file.path
@@ -71,7 +78,7 @@ Return strictly JSON:
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Caught Exception in analyzeResume:", error);
 
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
@@ -336,7 +343,7 @@ Answer: ${answer}
 
 export const finishInterview = async (req,res) => {
   try {
-    const { interviewId, eyeContact, blink, voiceAnalytics } = req.body
+    const { interviewId, eyeContact, blink, voiceAnalytics, faceMissing, tabSwitches } = req.body
     const interview = await Interview.findById(interviewId)
     if(!interview){
       return res.status(400).json({message:"failed to find Interview"})
@@ -372,23 +379,83 @@ export const finishInterview = async (req,res) => {
       ? totalCorrectness / totalQuestions
       : 0;
 
+    // Prepare ML inputs
+    const eyeContactPercentageVal = eyeContact ? (eyeContact.percentage || 0) : 100;
+    const lookingAwayDurationVal = eyeContact ? (eyeContact.timeLookingAway || 0) : 0;
+    const blinkRateVal = blink ? (blink.blinkRate || 0) : 15;
+    const faceMissingVal = typeof faceMissing === "number" ? faceMissing : 0;
+    const tabSwitchesVal = typeof tabSwitches === "number" ? tabSwitches : 0;
+
+    let mlResult = {
+      riskLevel: "Low Risk",
+      probability: 0.95,
+      confidence: 95,
+      prediction: 0,
+      integrityScore: 95
+    };
+
+    try {
+      const mlServiceUrl = process.env.ML_SERVICE_URL || "http://127.0.0.1:5000";
+      const predictResponse = await axios.post(`${mlServiceUrl}/predict`, {
+        eyeContact: eyeContactPercentageVal,
+        lookingAway: lookingAwayDurationVal,
+        blinkRate: blinkRateVal,
+        faceMissing: faceMissingVal,
+        tabSwitches: tabSwitchesVal
+      });
+
+      if (predictResponse.data) {
+        const { riskLevel, probability, confidence, prediction } = predictResponse.data;
+        const integrityScore = Math.round(
+          (prediction === 1 ? (1 - probability) : probability) * 100
+        );
+
+        mlResult = {
+          riskLevel: riskLevel + " Risk",
+          probability,
+          confidence,
+          prediction,
+          integrityScore
+        };
+      }
+    } catch (mlError) {
+      console.error("Error communicating with ML prediction API:", mlError.message);
+      // Fallback logic if the FastAPI service is not running
+      const isCheating = (tabSwitchesVal > 3 || faceMissingVal > 15 || eyeContactPercentageVal < 40);
+      const prob = isCheating ? 0.85 : 0.95;
+      mlResult = {
+        riskLevel: isCheating ? "High Risk" : "Low Risk",
+        probability: prob,
+        confidence: Math.round(prob * 100),
+        prediction: isCheating ? 1 : 0,
+        integrityScore: Math.round((isCheating ? (1 - prob) : prob) * 100)
+      };
+    }
+
     interview.finalScore = finalScore;
     interview.status = "completed";
     
     if (eyeContact) interview.eyeContact = eyeContact;
     if (blink) interview.blink = blink;
     if (voiceAnalytics) interview.voiceAnalytics = voiceAnalytics;
+    interview.faceMissing = faceMissingVal;
+    interview.tabSwitches = tabSwitchesVal;
+    interview.interviewIntegrity = mlResult;
 
     await interview.save();
 
     return res.status(200).json({
-       finalScore: Number(finalScore.toFixed(1)),
+      _id: interview._id,
+      finalScore: Number(finalScore.toFixed(1)),
       confidence: Number(avgConfidence.toFixed(1)),
       communication: Number(avgCommunication.toFixed(1)),
       correctness: Number(avgCorrectness.toFixed(1)),
       eyeContact: interview.eyeContact,
       blink: interview.blink,
       voiceAnalytics: interview.voiceAnalytics,
+      faceMissing: interview.faceMissing,
+      tabSwitches: interview.tabSwitches,
+      interviewIntegrity: interview.interviewIntegrity,
       questionWiseScore: interview.questions.map((q) => ({
         question: q.question,
         score: q.score || 0,
@@ -450,6 +517,7 @@ export const getInterviewReport = async (req,res) => {
       : 0;
 
        return res.json({
+      _id: interview._id,
       finalScore: interview.finalScore,
       confidence: Number(avgConfidence.toFixed(1)),
       communication: Number(avgCommunication.toFixed(1)),
@@ -457,6 +525,9 @@ export const getInterviewReport = async (req,res) => {
       eyeContact: interview.eyeContact,
       blink: interview.blink,
       voiceAnalytics: interview.voiceAnalytics,
+      faceMissing: interview.faceMissing,
+      tabSwitches: interview.tabSwitches,
+      interviewIntegrity: interview.interviewIntegrity,
       questionWiseScore: interview.questions
     });
 

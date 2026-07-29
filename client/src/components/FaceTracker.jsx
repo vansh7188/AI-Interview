@@ -49,6 +49,13 @@ export default function FaceTracker({ webcamRef, interviewId }) {
 
   // States: "searching" (startup / grace period), "detected" (green), "missing" (red warning after 2s)
   const [faceStatus, setFaceStatus] = useState("searching");
+  const faceMissingDurationRef = useRef(0);
+
+  useEffect(() => {
+    if (interviewId) {
+      localStorage.setItem('face_missing_' + interviewId, '0');
+    }
+  }, [interviewId]);
 
   useEffect(() => {
     if (!landmarker) return;
@@ -71,6 +78,7 @@ export default function FaceTracker({ webcamRef, interviewId }) {
           // Cap processing at approximately 25 FPS (~40ms interval) to optimize client-side performance
           const now = performance.now();
           if (now - lastProcessedTimeRef.current >= 40) {
+            const dt = lastProcessedTimeRef.current > 0 ? (now - lastProcessedTimeRef.current) / 1000 : 0.04;
             lastProcessedTimeRef.current = now;
 
             // Process the video frame only when a new frame is rendered
@@ -204,6 +212,12 @@ export default function FaceTracker({ webcamRef, interviewId }) {
                 if (interviewId) {
                   localStorage.setItem('eye_contact_' + interviewId, JSON.stringify(metrics));
                   localStorage.setItem('blink_' + interviewId, JSON.stringify(bMetrics));
+                  
+                  // Increment face missing duration using frame processing delta
+                  if (dt > 0 && dt < 2.0) {
+                    faceMissingDurationRef.current += dt;
+                    localStorage.setItem('face_missing_' + interviewId, Math.round(faceMissingDurationRef.current).toString());
+                  }
                 }
 
                 // Check if the 2-second grace period has elapsed for the warning

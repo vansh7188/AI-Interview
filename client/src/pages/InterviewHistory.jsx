@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import axios from "axios"
 import { ServerUrl } from '../App'
 import { FaArrowLeft } from 'react-icons/fa'
+import { auth } from '../utils/firebase'
 function InterviewHistory() {
     const [interviews, setInterviews] = useState([])
     const navigate = useNavigate()
@@ -10,7 +11,15 @@ function InterviewHistory() {
     useEffect(() => {
         const getMyInterviews = async () => {
             try {
-                const result = await axios.get(ServerUrl + "/api/interview/get-interview", { withCredentials: true })
+                const token = auth.currentUser ? await auth.currentUser.getIdToken() : null
+                const headers = {}
+                if (token) {
+                    headers["Authorization"] = `Bearer ${token}`
+                }
+                const result = await axios.get(ServerUrl + "/api/interview/get-interview", { 
+                    headers,
+                    withCredentials: true 
+                })
 
                 setInterviews(result.data)
 
