@@ -17,6 +17,10 @@ function Step3Report({ report }) {
     );
   }
   const navigate = useNavigate()
+  const storedMetrics = localStorage.getItem("eye_contact_" + (report._id || report.interviewId));
+  const eyeContactData = storedMetrics ? JSON.parse(storedMetrics) : null;
+  const storedBlinkMetrics = localStorage.getItem("blink_" + (report._id || report.interviewId));
+  const blinkData = storedBlinkMetrics ? JSON.parse(storedBlinkMetrics) : null;
   const {
     finalScore = 0,
     confidence = 0,
@@ -105,6 +109,46 @@ function Step3Report({ report }) {
   doc.text(`Correctness: ${correctness}`, margin + 10, currentY + 26);
 
   currentY += 45;
+
+  // ================= EYE CONTACT METRICS =================
+  if (eyeContactData) {
+    doc.setFillColor(240, 253, 244); // light green box
+    doc.roundedRect(margin, currentY, contentWidth, 25, 4, 4, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(34, 197, 94); // emerald-500
+    doc.text("Eye Contact Metrics", margin + 10, currentY + 8);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text(`Average Eye Contact: ${eyeContactData.percentage}%`, margin + 10, currentY + 17);
+    doc.text(`Longest Distraction: ${eyeContactData.longestDistraction}s`, margin + 65, currentY + 17);
+    doc.text(`Total Looking Away: ${eyeContactData.timeLookingAway}s`, margin + 120, currentY + 17);
+
+    currentY += 35;
+  }
+
+  // ================= BLINK ANALYSIS METRICS =================
+  if (blinkData) {
+    doc.setFillColor(240, 253, 244); // light green box
+    doc.roundedRect(margin, currentY, contentWidth, 25, 4, 4, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(6, 182, 212); // cyan-500
+    doc.text("Blink Analysis Metrics", margin + 10, currentY + 8);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(0, 0, 0);
+    doc.text(`Total Blink Count: ${blinkData.blinkCount}`, margin + 10, currentY + 17);
+    doc.text(`Blink Rate: ${blinkData.blinkRate}/min`, margin + 65, currentY + 17);
+    doc.text(`Blink Status: ${blinkData.status}`, margin + 120, currentY + 17);
+
+    currentY += 35;
+  }
 
   // ================= ADVICE =================
   let advice = "";
@@ -266,6 +310,94 @@ function Step3Report({ report }) {
 
           </motion.div>
 
+          {eyeContactData && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-6 sm:p-8 border border-gray-100 space-y-4 text-left'>
+              <h3 className="text-base sm:text-lg font-semibold text-gray-700 flex items-center gap-2 border-b border-gray-100 pb-3">
+                <span>👀</span> Eye Contact Report
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-100/50 flex flex-col">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Average Score</span>
+                  <span className="text-2xl font-extrabold text-emerald-600 mt-1 font-mono">{eyeContactData.percentage}%</span>
+                </div>
+                <div className="bg-cyan-50/50 p-3.5 rounded-2xl border border-cyan-100/50 flex flex-col">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Quality</span>
+                  <span className={`text-sm font-bold mt-2 px-2 py-0.5 rounded w-fit ${
+                    eyeContactData.quality === "Excellent" ? "bg-emerald-100 text-emerald-700" :
+                    eyeContactData.quality === "Good" ? "bg-cyan-100 text-cyan-700" :
+                    eyeContactData.quality === "Fair" ? "bg-amber-100 text-amber-700" :
+                    "bg-rose-100 text-rose-700"
+                  }`}>{eyeContactData.quality}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex justify-between items-center text-xs pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Longest Distraction</span>
+                  <span className="font-bold text-amber-600 font-mono">{eyeContactData.longestDistraction} sec</span>
+                </div>
+                <div className="flex justify-between items-center text-xs pb-2 border-b border-gray-100">
+                  <span className="text-gray-500 font-medium">Total Looking Away</span>
+                  <span className="font-bold text-rose-500 font-mono">{eyeContactData.timeLookingAway} sec</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-150">
+                <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Recommendation</p>
+                <p className="text-xs text-gray-600 mt-1.5 leading-relaxed font-medium">
+                  {eyeContactData.percentage >= 85
+                    ? "Excellent visual engagement! You maintain consistent eye contact. Keep this up during client and panel interviews."
+                    : eyeContactData.percentage >= 70
+                    ? "Good engagement. Try to minimize brief glances away when formulating complex technical concepts."
+                    : "Maintain eye contact during technical explanations. Avoid looking down at notes or keyboard excessively."}
+                </p>
+              </div>
+            </motion.div>
+          )}
+
+          {blinkData && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className='bg-white rounded-2xl sm:rounded-3xl shadow-lg p-6 sm:p-8 border border-gray-100 space-y-4 text-left'>
+              <h3 className="text-base sm:text-lg font-semibold text-gray-700 flex items-center gap-2 border-b border-gray-100 pb-3">
+                <span>👁️</span> Blink Analysis
+              </h3>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-100/50 flex flex-col">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Total Blinks</span>
+                  <span className="text-2xl font-extrabold text-emerald-600 mt-1 font-mono">{blinkData.blinkCount}</span>
+                </div>
+                <div className="bg-cyan-50/50 p-3.5 rounded-2xl border border-cyan-100/50 flex flex-col">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Blink Rate</span>
+                  <span className="text-xl font-extrabold text-cyan-600 mt-1 font-mono text-nowrap">{blinkData.blinkRate}/min</span>
+                </div>
+              </div>
+
+              <div className="flex justify-between items-center text-xs pb-2 border-b border-gray-100">
+                <span className="text-gray-500 font-medium">Blink Status</span>
+                <span className={`font-bold px-2 py-0.5 rounded text-[10px] ${
+                  blinkData.status === "Normal" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                }`}>{blinkData.status}</span>
+              </div>
+
+              <div className="p-3.5 bg-gray-50 rounded-2xl border border-gray-150">
+                <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Recommendation</p>
+                <p className="text-xs text-gray-600 mt-1.5 leading-relaxed font-medium">
+                  {blinkData.status === "Excessive blinking"
+                    ? "Excessive blinking detected. This is often associated with high stress or eye strain. Try to pause and take steady breaths."
+                    : blinkData.status === "Low blinking"
+                    ? "Low blink rate detected. Remember to blink regularly, especially when staring at screens, to avoid dry eyes and fatigue."
+                    : "Your blink rate is healthy and normal. This indicates a composed and focused interview presence."}
+                </p>
+              </div>
+            </motion.div>
+          )}
 
         </div>
 

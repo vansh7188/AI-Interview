@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import Webcam from "react-webcam";
 import { FaVideoSlash } from "react-icons/fa";
+import FaceTracker from "./FaceTracker";
 
 /**
  * WebcamPreview - A reusable webcam component that handles loading,
@@ -9,7 +10,7 @@ import { FaVideoSlash } from "react-icons/fa";
  * @param {Function} onPermissionChange - Callback invoked with true (allowed) or false (denied/error)
  * @param {string} className - Optional Tailwind classes to style the outer container
  */
-function WebcamPreview({ onPermissionChange, className = "" }) {
+function WebcamPreview({ interviewId, onPermissionChange, className = "" }) {
   const [status, setStatus] = useState("loading"); // "loading" | "granted" | "denied" | "error"
   const webcamRef = useRef(null);
 
@@ -83,6 +84,11 @@ function WebcamPreview({ onPermissionChange, className = "" }) {
         className="w-full h-full object-cover rounded-2xl"
         videoConstraints={videoConstraints}
       />
+
+      {/* Face tracking overlay */}
+      {status === "granted" && (
+        <FaceTracker webcamRef={webcamRef} interviewId={interviewId} />
+      )}
 
       {/* Active Stream Indicator */}
       {status === "granted" && (

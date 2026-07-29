@@ -351,6 +351,7 @@ setIsSubmitting(false)
           {/* User Webcam Preview */}
           <div className='w-full max-w-md rounded-2xl overflow-hidden shadow-lg border border-gray-100'>
             <WebcamPreview 
+              interviewId={interviewId}
               onPermissionChange={(allowed) => setIsCameraAllowed(allowed)} 
             />
           </div>
