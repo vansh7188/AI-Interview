@@ -12,16 +12,21 @@ import axios from "axios"
 import { ServerUrl } from '../App';
 import { useDispatch, useSelector } from 'react-redux';
 import { setUserData } from '../redux/userSlice';
+import { useLocation } from 'react-router-dom';
+
 function Step1SetUp({ onStart }) {
     const {userData}= useSelector((state)=>state.user)
     const dispatch = useDispatch()
-    const [role, setRole] = useState("");
-    const [experience, setExperience] = useState("");
+    const location = useLocation()
+    const prefilled = location.state || {}
+
+    const [role, setRole] = useState(prefilled.prefilledRole || "");
+    const [experience, setExperience] = useState(prefilled.prefilledExperience || "");
     const [mode, setMode] = useState("Technical");
     const [resumeFile, setResumeFile] = useState(null);
     const [loading, setLoading] = useState(false);
     const [projects, setProjects] = useState([]);
-    const [skills, setSkills] = useState([]);
+    const [skills, setSkills] = useState(prefilled.prefilledSkills || []);
     const [resumeText, setResumeText] = useState("");
     const [analysisDone, setAnalysisDone] = useState(false);
     const [analyzing, setAnalyzing] = useState(false);

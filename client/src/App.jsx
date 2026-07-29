@@ -10,6 +10,8 @@ import InterviewPage from './pages/InterviewPage'
 import InterviewHistory from './pages/InterviewHistory'
 import Pricing from './pages/Pricing'
 import InterviewReport from './pages/InterviewReport'
+import CareerIntelligence from './pages/CareerIntelligence'
+import ReferralHub from './pages/ReferralHub'
 
 export const ServerUrl = (import.meta.env.VITE_SERVER_URL || "https://ai-interview-backend-tbyr.onrender.com").replace(/\/$/, "")
 
@@ -37,9 +39,8 @@ function App() {
       <Route path='/history' element={<InterviewHistory/>}/>
       <Route path='/pricing' element={<Pricing/>}/>
       <Route path='/report/:id' element={<InterviewReport/>}/>
-
-
-
+      <Route path='/career-intelligence' element={<CareerIntelligence/>}/>
+      <Route path='/referral-hub' element={<ReferralHub/>}/>
     </Routes>
   )
 }

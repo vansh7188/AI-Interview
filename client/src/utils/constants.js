@@ -28,3 +28,25 @@ export const BLINK_CONFIG = {
   EAR_OPEN_THRESHOLD: 0.24,     // Eye Aspect Ratio open threshold
   WARMUP_DURATION: 20           // warmup duration in seconds for stable blink rates
 };
+
+export const ATS_CONFIG = {
+  WEIGHT_FORMAT: 0.20,
+  WEIGHT_SECTIONS: 0.20,
+  WEIGHT_KEYWORDS: 0.30,
+  WEIGHT_EDUCATION: 0.15,
+  WEIGHT_EXPERIENCE: 0.15
+};
+
+export const ROLE_SKILLS_MAP = {
+  "Software Engineer": ["React", "Node.js", "SQL", "System Design", "Git", "Java"],
+  "Backend Engineer": ["Node.js", "Express", "Python", "SQL", "MongoDB", "Docker", "Redis", "REST APIs"],
+  "Frontend Developer": ["React", "HTML5", "CSS3", "JavaScript", "TypeScript", "TailwindCSS", "Redux"],
+  "AI Engineer": ["Python", "TensorFlow", "PyTorch", "Scikit-Learn", "Pandas", "NLP", "Embeddings"],
+  "ML Engineer": ["Python", "PyTorch", "TensorFlow", "Scikit-Learn", "MLOps", "SQL", "Pandas"],
+  "Data Scientist": ["Python", "SQL", "R", "Pandas", "NumPy", "Tableau", "Statistics"],
+  "DevOps Engineer": ["Docker", "Kubernetes", "AWS", "CI/CD", "Terraform", "Linux", "Jenkins"],
+  "Cloud Engineer": ["AWS", "Azure", "GCP", "Cloud Security", "Terraform", "Serverless"],
+  "Cyber Security Engineer": ["Network Security", "Cryptography", "Penetration Testing", "Linux", "OWASP"],
+  "Product Manager": ["Agile", "Scrum", "Product Roadmap", "Jira", "Wireframing", "Market Research"]
+};
+

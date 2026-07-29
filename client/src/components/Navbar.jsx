@@ -52,6 +52,12 @@ function Navbar() {
                     </div>
                 </button>
 
+                {/* Center navigation links */}
+                <div className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600">
+                    <button onClick={() => navigate('/career-intelligence')} className="hover:text-emerald-600 transition font-medium">Career Intelligence</button>
+                    <button onClick={() => navigate('/referral-hub')} className="hover:text-emerald-600 transition font-medium">Referral Hub</button>
+                </div>
+
                 <div className='relative flex items-center gap-3 md:gap-4'>
                     <div className='relative'>
                         <button
@@ -102,9 +108,21 @@ function Navbar() {
                                 <p className='text-sm font-semibold text-slate-900'>{userData?.name}</p>
                                 <p className='mt-0.5 text-xs text-slate-500'>Account</p>
 
+                                 <button
+                                    onClick={() => { navigate("/career-intelligence"); setShowUserPopup(false); }}
+                                    className='mt-3 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 font-medium'
+                                >
+                                    Career Intelligence
+                                </button>
                                 <button
-                                    onClick={() => navigate("/history")}
-                                    className='mt-3 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-900'
+                                    onClick={() => { navigate("/referral-hub"); setShowUserPopup(false); }}
+                                    className='mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 font-medium'
+                                >
+                                    Referral Hub
+                                </button>
+                                <button
+                                    onClick={() => { navigate("/history"); setShowUserPopup(false); }}
+                                    className='mt-1 w-full rounded-lg px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 font-medium'
                                 >
                                     Interview History
                                 </button>
